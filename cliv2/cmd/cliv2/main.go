@@ -597,10 +597,6 @@ func MainWithErrorCode() int {
 	)
 	network_utils.AddSnykRequestId(networkAccess)
 
-	if debugEnabled {
-		writeLogHeader(globalConfiguration, networkAccess)
-	}
-
 	// initialize the extensions -> they register themselves at the engine
 	initExtensions(globalEngine, globalConfiguration)
 
@@ -619,6 +615,10 @@ func MainWithErrorCode() int {
 		globalLogger.Print("Failed to init Workflow Engine!", err)
 		return constants.SNYK_EXIT_CODE_ERROR
 	}
+	if debugEnabled {
+		writeLogHeader(globalConfiguration, networkAccess)
+	}
+	globalEngine.GetAnalytics().SetOrg(globalConfiguration.GetString(configuration.ORGANIZATION))
 
 	// add output flags as persistent flags
 	outputWorkflow, _ := globalEngine.GetWorkflow(localworkflows.WORKFLOWID_OUTPUT_WORKFLOW)
