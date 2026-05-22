@@ -6,6 +6,7 @@ import _ "github.com/snyk/go-application-framework/pkg/networking/fips_enable"
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -579,10 +580,21 @@ func MainWithErrorCode() int {
 	// init NetworkAccess
 	ua := networking.UserAgent(networking.UaWithConfig(globalConfiguration), networking.UaWithRuntimeInfo(rInfo), networking.UaWithOS(internalOS))
 	networkAccess := globalEngine.GetNetworkAccess()
+
 	networkAccess.AddErrorHandler(func(err error, ctx context.Context) error {
 		if err == nil {
 			return nil
 		}
+
+		// Retry notifications arrive as catalog errors with RetryAttemptError as cause.
+		// Show UI warning, record in analytics, but don't collect as a command error.
+		var retryErr *middleware.RetryAttemptError
+		if errors.As(err, &retryErr) {
+			_ = globalEngine.GetUserInterface().OutputError(err)
+			globalEngine.GetAnalytics().AddError(err)
+			return nil
+		}
+
 		errorListMutex.Lock()
 		defer errorListMutex.Unlock()
 
