@@ -101,17 +101,21 @@ jobs:
           else
             BINARY_NAME="snyk-macos"
           fi
-          MANIFEST_BASE="https://downloads.snyk.io/cli/stable"
-          MANIFEST_FILE="sha256sums.txt"
-          if ! curl --retry 2 -sSL "${MANIFEST_BASE}/${MANIFEST_FILE}" -o "$MANIFEST_FILE"; then
-            MANIFEST_FILE="sha256sums.txt.asc"
-            curl --retry 2 -sSL "${MANIFEST_BASE}/${MANIFEST_FILE}" -o "$MANIFEST_FILE"
-          fi
-          EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$MANIFEST_FILE")
-          if [ -z "$EXPECTED" ] && [ "$BINARY_NAME" = "snyk-macos-arm64" ]; then
-            BINARY_NAME="snyk-macos"
-            EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$MANIFEST_FILE")
-          fi
+          EXPECTED=""
+          for BASE in downloads.snyk.io static.snyk.io; do
+            for FILE in sha256sums.txt sha256sums.txt.asc; do
+              MANIFEST_URL="https://${BASE}/cli/stable/${FILE}"
+              curl --retry 2 -sSL "$MANIFEST_URL" -o "$FILE" || continue
+              EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$FILE")
+              if [ -z "$EXPECTED" ] && [ "$BINARY_NAME" = "snyk-macos-arm64" ]; then
+                BINARY_NAME="snyk-macos"
+                EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$FILE")
+              fi
+              if [ -n "$EXPECTED" ]; then
+                break 2
+              fi
+            done
+          done
           if [ -z "$EXPECTED" ]; then
             echo "Missing expected hash for $BINARY_NAME in CDN manifest."
             exit 1
@@ -153,17 +157,26 @@ jobs:
           $Version = (snyk --version).Trim()
           $SnykPath = (Get-Command snyk).Source
           $Sha256 = (Get-FileHash -Algorithm SHA256 $SnykPath).Hash.ToLower()
-          $ManifestBase = "https://downloads.snyk.io/cli/stable"
-          try {
-            $Manifest = (Invoke-WebRequest -Uri "$ManifestBase/sha256sums.txt" -UseBasicParsing).Content
-          } catch {
-            $Manifest = (Invoke-WebRequest -Uri "$ManifestBase/sha256sums.txt.asc" -UseBasicParsing).Content
+          $Expected = $null
+          $Bases = @("https://downloads.snyk.io/cli/stable", "https://static.snyk.io/cli/stable")
+          foreach ($Base in $Bases) {
+            foreach ($File in @("sha256sums.txt", "sha256sums.txt.asc")) {
+              try {
+                $Manifest = (Invoke-WebRequest -Uri "$Base/$File" -UseBasicParsing).Content
+              } catch {
+                continue
+              }
+              $ExpectedLine = ($Manifest -split "`n" | Where-Object { $_ -match "^[0-9a-f]{64}\\s+\\*?snyk-win\\.exe$" } | Select-Object -First 1)
+              if ($ExpectedLine) {
+                $Expected = ($ExpectedLine -split "\\s+")[0].ToLower()
+                break
+              }
+            }
+            if ($Expected) { break }
           }
-          $ExpectedLine = ($Manifest -split "`n" | Where-Object { $_ -match "^[0-9a-f]{64}\\s+\\*?snyk-win\\.exe$" } | Select-Object -First 1)
-          if (-not $ExpectedLine) {
+          if (-not $Expected) {
             throw "Missing expected hash for snyk-win.exe in CDN manifest."
           }
-          $Expected = ($ExpectedLine -split "\\s+")[0].ToLower()
           if ($Sha256 -ne $Expected) {
             throw "Hash mismatch for snyk-win.exe (scoop). Expected $Expected, got $Sha256."
           }
@@ -202,13 +215,17 @@ jobs:
           else
             BINARY_NAME="snyk-linux"
           fi
-          MANIFEST_BASE="https://downloads.snyk.io/cli/stable"
-          MANIFEST_FILE="sha256sums.txt"
-          if ! curl --retry 2 -sSL "${MANIFEST_BASE}/${MANIFEST_FILE}" -o "$MANIFEST_FILE"; then
-            MANIFEST_FILE="sha256sums.txt.asc"
-            curl --retry 2 -sSL "${MANIFEST_BASE}/${MANIFEST_FILE}" -o "$MANIFEST_FILE"
-          fi
-          EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$MANIFEST_FILE")
+          EXPECTED=""
+          for BASE in downloads.snyk.io static.snyk.io; do
+            for FILE in sha256sums.txt sha256sums.txt.asc; do
+              MANIFEST_URL="https://${BASE}/cli/stable/${FILE}"
+              curl --retry 2 -sSL "$MANIFEST_URL" -o "$FILE" || continue
+              EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$FILE")
+              if [ -n "$EXPECTED" ]; then
+                break 2
+              fi
+            done
+          done
           if [ -z "$EXPECTED" ]; then
             echo "Missing expected hash for $BINARY_NAME in CDN manifest."
             exit 1
@@ -258,13 +275,17 @@ jobs:
               apt-get update && apt-get install -y curl
             fi
           fi
-          MANIFEST_BASE="https://downloads.snyk.io/cli/stable"
-          MANIFEST_FILE="sha256sums.txt"
-          if ! curl --retry 2 -sSL "${MANIFEST_BASE}/${MANIFEST_FILE}" -o "$MANIFEST_FILE"; then
-            MANIFEST_FILE="sha256sums.txt.asc"
-            curl --retry 2 -sSL "${MANIFEST_BASE}/${MANIFEST_FILE}" -o "$MANIFEST_FILE"
-          fi
-          EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$MANIFEST_FILE")
+          EXPECTED=""
+          for BASE in downloads.snyk.io static.snyk.io; do
+            for FILE in sha256sums.txt sha256sums.txt.asc; do
+              MANIFEST_URL="https://${BASE}/cli/stable/${FILE}"
+              curl --retry 2 -sSL "$MANIFEST_URL" -o "$FILE" || continue
+              EXPECTED=$(awk -v name="$BINARY_NAME" '$1 ~ /^[a-f0-9]{64}$/ {gsub(/^\*/, "", $2); if ($2==name) {print $1; exit}}' "$FILE")
+              if [ -n "$EXPECTED" ]; then
+                break 2
+              fi
+            done
+          done
           if [ -z "$EXPECTED" ]; then
             echo "Missing expected hash for $BINARY_NAME in CDN manifest."
             exit 1
