@@ -122,6 +122,7 @@ jobs:
           scoop install snyk
       - name: Capture version and shasum metadata
         run: |
+          $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
           $Version = (snyk --version).Trim()
           $SnykPath = (Get-Command snyk).Source
           $Sha256 = (Get-FileHash -Algorithm SHA256 $SnykPath).Hash.ToLower()
