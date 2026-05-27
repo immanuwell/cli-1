@@ -95,6 +95,25 @@ jobs:
           VERSION=$(snyk --version | tr -d '\r\n')
           SNYK_PATH=$(command -v snyk)
           SHA256=$(shasum -a 256 "$SNYK_PATH" | awk '{print $1}')
+          ARCH=$(uname -m)
+          if [ "$ARCH" = "arm64" ]; then
+            BINARY_NAME="snyk-macos-arm64"
+          else
+            BINARY_NAME="snyk-macos"
+          fi
+          MANIFEST_URL="https://downloads.snyk.io/cli/stable/sha256sums.txt.asc"
+          curl --retry 2 -sSL "$MANIFEST_URL" -o sha256sums.txt.asc
+          EXPECTED=$(grep -E "^[a-f0-9]{64} [*]?$BINARY_NAME$" sha256sums.txt.asc | awk '{print $1}' | head -n 1)
+          if [ -z "$EXPECTED" ]; then
+            echo "Missing expected hash for $BINARY_NAME in CDN manifest."
+            exit 1
+          fi
+          if [ "$SHA256" != "$EXPECTED" ]; then
+            echo "Hash mismatch for $BINARY_NAME (homebrew)."
+            echo "Expected: $EXPECTED"
+            echo "Actual:   $SHA256"
+            exit 1
+          fi
           echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
           cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
           {"channel":"stable","base_url":"homebrew","binary":"snyk","version":"$VERSION","sha256":"$SHA256"}
@@ -126,6 +145,16 @@ jobs:
           $Version = (snyk --version).Trim()
           $SnykPath = (Get-Command snyk).Source
           $Sha256 = (Get-FileHash -Algorithm SHA256 $SnykPath).Hash.ToLower()
+          $ManifestUrl = "https://downloads.snyk.io/cli/stable/sha256sums.txt.asc"
+          $Manifest = (Invoke-WebRequest -Uri $ManifestUrl -UseBasicParsing).Content
+          $ExpectedLine = ($Manifest -split "`n" | Where-Object { $_ -match "^[0-9a-f]{64}\\s+\\*?snyk-win\\.exe$" } | Select-Object -First 1)
+          if (-not $ExpectedLine) {
+            throw "Missing expected hash for snyk-win.exe in CDN manifest."
+          }
+          $Expected = ($ExpectedLine -split "\\s+")[0].ToLower()
+          if ($Sha256 -ne $Expected) {
+            throw "Hash mismatch for snyk-win.exe (scoop). Expected $Expected, got $Sha256."
+          }
           $Version | Out-File -FilePath "${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt" -Encoding ascii
           @"
           {""channel"":""stable"",""base_url"":""scoop"",""binary"":""snyk"",""version"":""$Version"",""sha256"":""$Sha256""}
@@ -155,6 +184,25 @@ jobs:
           VERSION=$(snyk --version | tr -d '\r\n')
           SNYK_PATH=$(command -v snyk)
           SHA256=$(shasum -a 256 "$SNYK_PATH" | awk '{print $1}')
+          ARCH=$(uname -m)
+          if [ "$ARCH" = "arm64" ] || [ "$ARCH" = "aarch64" ]; then
+            BINARY_NAME="snyk-linux-arm64"
+          else
+            BINARY_NAME="snyk-linux"
+          fi
+          MANIFEST_URL="https://downloads.snyk.io/cli/stable/sha256sums.txt.asc"
+          curl --retry 2 -sSL "$MANIFEST_URL" -o sha256sums.txt.asc
+          EXPECTED=$(grep -E "^[a-f0-9]{64} [*]?$BINARY_NAME$" sha256sums.txt.asc | awk '{print $1}' | head -n 1)
+          if [ -z "$EXPECTED" ]; then
+            echo "Missing expected hash for $BINARY_NAME in CDN manifest."
+            exit 1
+          fi
+          if [ "$SHA256" != "$EXPECTED" ]; then
+            echo "Hash mismatch for $BINARY_NAME (npm)."
+            echo "Expected: $EXPECTED"
+            echo "Actual:   $SHA256"
+            exit 1
+          fi
           echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
           cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
           {"channel":"stable","base_url":"npm","binary":"snyk","version":"$VERSION","sha256":"$SHA256"}
@@ -181,6 +229,25 @@ jobs:
           VERSION=$(snyk --version | tr -d '\r\n')
           SNYK_PATH=$(command -v snyk)
           SHA256=$(shasum -a 256 "$SNYK_PATH" | awk '{print $1}')
+          ARCH=$(uname -m)
+          if [ "$ARCH" = "arm64" ] || [ "$ARCH" = "aarch64" ]; then
+            BINARY_NAME="snyk-linux-arm64"
+          else
+            BINARY_NAME="snyk-linux"
+          fi
+          MANIFEST_URL="https://downloads.snyk.io/cli/stable/sha256sums.txt.asc"
+          curl --retry 2 -sSL "$MANIFEST_URL" -o sha256sums.txt.asc
+          EXPECTED=$(grep -E "^[a-f0-9]{64} [*]?$BINARY_NAME$" sha256sums.txt.asc | awk '{print $1}' | head -n 1)
+          if [ -z "$EXPECTED" ]; then
+            echo "Missing expected hash for $BINARY_NAME in CDN manifest."
+            exit 1
+          fi
+          if [ "$SHA256" != "$EXPECTED" ]; then
+            echo "Hash mismatch for $BINARY_NAME (snyk-images)."
+            echo "Expected: $EXPECTED"
+            echo "Actual:   $SHA256"
+            exit 1
+          fi
           echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
           cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
           {"channel":"stable","base_url":"snyk-images","binary":"snyk","version":"$VERSION","sha256":"$SHA256"}
