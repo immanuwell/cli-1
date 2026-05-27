@@ -63,12 +63,20 @@ jobs:
           sha256sum -c snyk-linux.sha256
       - name: Set unique identifier for the artifact file name
         run: echo "SUFFIX=${{ matrix.os }}-${{ matrix.base_url }}-${{ matrix.channel }}" >> $GITHUB_ENV
-      - name: Run snyk --version
-        run: ./snyk-linux --version > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ env.SUFFIX }}.txt
+      - name: Capture version and shasum metadata
+        run: |
+          VERSION=$(./snyk-linux --version | tr -d '\r\n')
+          SHA256=$(sha256sum snyk-linux | awk '{print $1}')
+          echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ env.SUFFIX }}.txt
+          cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ env.SUFFIX }}.json
+          {"channel":"${{ matrix.channel }}","base_url":"${{ matrix.base_url }}","binary":"snyk-linux","version":"$VERSION","sha256":"$SHA256"}
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: snyk-version-${{ env.SUFFIX }}
-          path: ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ env.SUFFIX }}.txt
+          path: |
+            ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ env.SUFFIX }}.txt
+            ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ env.SUFFIX }}.json
 
   monitor_homebrew:
     name: 'deployment: Homebrew (macos)'
@@ -82,12 +90,21 @@ jobs:
         run: |
           brew tap snyk/tap
           brew install snyk
-      - name: Run snyk --version
-        run: snyk --version > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+      - name: Capture version and shasum metadata
+        run: |
+          VERSION=$(snyk --version | tr -d '\r\n')
+          SNYK_PATH=$(command -v snyk)
+          SHA256=$(shasum -a 256 "$SNYK_PATH" | awk '{print $1}')
+          echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
+          {"channel":"stable","base_url":"homebrew","binary":"snyk","version":"$VERSION","sha256":"$SHA256"}
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: snyk-version-${{ github.job }}
-          path: ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          path: |
+            ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+            ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
 
   monitor_scoop:
     name: 'deployment: Scoop (windows)'
@@ -97,17 +114,27 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: ${{ env.SNYK_VERSION_DIR }}
-      - name: Install Scoop and Snyk, run Snyk --version
+      - name: Install Scoop and Snyk
         run: |
           Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
           Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
           scoop bucket add snyk https://github.com/snyk/scoop-snyk
           scoop install snyk
-          snyk --version > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+      - name: Capture version and shasum metadata
+        run: |
+          $Version = (snyk --version).Trim()
+          $SnykPath = (Get-Command snyk).Source
+          $Sha256 = (Get-FileHash -Algorithm SHA256 $SnykPath).Hash.ToLower()
+          $Version | Out-File -FilePath "${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt" -Encoding ascii
+          @"
+          {""channel"":""stable"",""base_url"":""scoop"",""binary"":""snyk"",""version"":""$Version"",""sha256"":""$Sha256""}
+          "@ | Out-File -FilePath "${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: snyk-version-${{ github.job }}
-          path: ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          path: |
+            ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+            ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
 
   monitor_npm:
     name: 'deployment: npm (ubuntu)'
@@ -122,12 +149,21 @@ jobs:
           node-version: latest
       - name: Install Snyk
         run: npm install -g snyk
-      - name: Run snyk --version
-        run: snyk --version > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+      - name: Capture Snyk version and shasum metadata
+        run: |
+          VERSION=$(snyk --version | tr -d '\r\n')
+          SNYK_PATH=$(command -v snyk)
+          SHA256=$(shasum -a 256 "$SNYK_PATH" | awk '{print $1}')
+          echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
+          {"channel":"stable","base_url":"npm","binary":"snyk","version":"$VERSION","sha256":"$SHA256"}
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: snyk-version-${{ github.job }}
-          path: ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          path: |
+            ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+            ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
 
   monitor_snyk_images:
     name: 'deployment: snyk-images (snyk/snyk:linux)'
@@ -139,12 +175,21 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: ${{ env.SNYK_VERSION_DIR }}
-      - name: Run snyk --version
-        run: snyk --version > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+      - name: Capture version and shasum metadata
+        run: |
+          VERSION=$(snyk --version | tr -d '\r\n')
+          SNYK_PATH=$(command -v snyk)
+          SHA256=$(shasum -a 256 "$SNYK_PATH" | awk '{print $1}')
+          echo "$VERSION" > ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          cat <<EOF > ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
+          {"channel":"stable","base_url":"snyk-images","binary":"snyk","version":"$VERSION","sha256":"$SHA256"}
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: snyk-version-${{ github.job }}
-          path: ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+          path: |
+            ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
+            ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
 
   compare_versions:
     name: 'Compare Snyk Versions'
